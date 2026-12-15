@@ -30,9 +30,16 @@ extern zreg sfxclineloc;
 #include "fx_color.h"
 #include "fx_plot.h"
 
-/* The game's header: first in its overlay (section .gsu_game_hdr). */
+/* The game's header: first in its overlay (section .gsu_game_hdr) on device.
+ * Host links every game into one binary — skip the ELF-only section name
+ * (Mach-O rejects bare ".gsu_game_hdr"). */
+#ifdef HOST_BUILD
+#define GSU_BLK_GAME_HDR_ATTR used
+#else
+#define GSU_BLK_GAME_HDR_ATTR section(".gsu_game_hdr"), used
+#endif
 #define GSU_BLK_GAME_DEFINE(name, NAME)                                              \
-    __attribute__((section(".gsu_game_hdr"), used))                                  \
+    __attribute__((GSU_BLK_GAME_HDR_ATTR))                                           \
     struct gsu_blk_game const gsu_blk_game_##name = {                                \
         GSU_BLK_GAME_MAGIC, GSU_BLK_##NAME##_ID, GSU_BLK_##NAME##_HASH,              \
         gsu_blk_dep_##name, sizeof gsu_blk_dep_##name / sizeof gsu_blk_dep_##name[0], \

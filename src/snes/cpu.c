@@ -290,7 +290,10 @@ void cpu_reset(Cpu* cpu) {
   cpu->a = 0;
   cpu->x = 0;
   cpu->y = 0;
-  cpu->sp = 0x100;
+  /* Hardware power-on /RESET leaves S=$FD in emulation mode (stack page $01).
+   * $0100 is wrong: the first native-mode JSR after XCE pushes onto $00FE/$00FF
+   * and can smash DP/pointer bytes. */
+  cpu->sp = 0x1fd;
   {
     uint8_t rv_lo = cpu_read(cpu, 0xfffc);
     uint8_t rv_hi = cpu_read(cpu, 0xfffd);
