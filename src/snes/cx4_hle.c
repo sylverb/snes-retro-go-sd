@@ -303,58 +303,38 @@ static void cmd_build_oam(Cx4* cx4) {
     uint8_t remaining = 128 - ram[0x626];
     unsigned msb_shift = (ram[0x626] & 3) * 2;
 
-    /* Three priority bands, high nibble of the attribute byte, top first. */
-    for (int prio = 0x30; prio >= 0; prio -= 0x10) {
-        uint8_t* entry = ram + 0x220;
-        for (int i = ram[0x0620]; i > 0 && remaining > 0; i--, entry += 16) {
-            if ((entry[4] & 0x30) != prio)
-                continue;
-            int16_t base_x = (int16_t)(rd16(entry) - global_x);
-            int16_t base_y = (int16_t)(rd16(entry + 2) - global_y);
-            uint8_t tile = entry[5];
-            uint8_t attr = entry[4] | entry[6];
+    /* Hardware / snes9x list order — not priority bands (those reordered OAM). */
+    uint8_t* entry = ram + 0x220;
+    for (int i = ram[0x0620]; i > 0 && remaining > 0; i--, entry += 16) {
+        int16_t base_x = (int16_t)(rd16(entry) - global_x);
+        int16_t base_y = (int16_t)(rd16(entry + 2) - global_y);
+        uint8_t tile = entry[5];
+        uint8_t attr = entry[4] | entry[6];
 
-            const uint8_t* src = rom_at(rd24(entry + 7));
-            if (*src != 0) {
-                int count = *src++;
-                for (; count > 0 && remaining > 0; count--, src += 4) {
-                    int16_t x = (int8_t)src[1];
-                    if (attr & 0x40) /* mirrored: overshoot grows with size */
-                        x = (int16_t)(-x - ((src[0] & 0x20) ? 16 : 8));
-                    x = (int16_t)(x + base_x);
-                    if (x < -16 || x > 272)
-                        continue;
-                    int16_t y = (int8_t)src[2];
-                    if (attr & 0x80)
-                        y = (int16_t)(-y - ((src[0] & 0x20) ? 16 : 8));
-                    y = (int16_t)(y + base_y);
-                    if (y < -16 || y > 224)
-                        continue;
-                    oam[0] = (uint8_t)x;
-                    oam[1] = (uint8_t)y;
-                    oam[2] = (uint8_t)(tile + src[3]);
-                    oam[3] = attr ^ (src[0] & 0xc0);
-                    *oam_msb &= (uint8_t)~(3 << msb_shift);
-                    if (x & 0x100)
-                        *oam_msb |= (uint8_t)(1 << msb_shift);
-                    if (src[0] & 0x20)
-                        *oam_msb |= (uint8_t)(2 << msb_shift);
-                    oam += 4;
-                    remaining--;
-                    msb_shift = (msb_shift + 2) & 6;
-                    if (msb_shift == 0)
-                        oam_msb++;
-                }
-            } else if (remaining > 0) {
-                /* No ROM sub-list: the entry itself is one sprite. */
-                oam[0] = (uint8_t)base_x;
-                oam[1] = (uint8_t)base_y;
-                oam[2] = tile;
-                oam[3] = attr;
+        const uint8_t* src = rom_at(rd24(entry + 7));
+        if (*src != 0) {
+            int count = *src++;
+            for (; count > 0 && remaining > 0; count--, src += 4) {
+                int16_t x = (int8_t)src[1];
+                if (attr & 0x40) /* mirrored: overshoot grows with size */
+                    x = (int16_t)(-x - ((src[0] & 0x20) ? 16 : 8));
+                x = (int16_t)(x + base_x);
+                if (x < -16 || x > 272)
+                    continue;
+                int16_t y = (int8_t)src[2];
+                if (attr & 0x80)
+                    y = (int16_t)(-y - ((src[0] & 0x20) ? 16 : 8));
+                y = (int16_t)(y + base_y);
+                if (y < -16 || y > 224)
+                    continue;
+                oam[0] = (uint8_t)x;
+                oam[1] = (uint8_t)y;
+                oam[2] = (uint8_t)(tile + src[3]);
+                oam[3] = attr ^ (src[0] & 0xc0);
                 *oam_msb &= (uint8_t)~(3 << msb_shift);
-                if (base_x & 0x100)
-                    *oam_msb |= (uint8_t)(3 << msb_shift);
-                else
+                if (x & 0x100)
+                    *oam_msb |= (uint8_t)(1 << msb_shift);
+                if (src[0] & 0x20)
                     *oam_msb |= (uint8_t)(2 << msb_shift);
                 oam += 4;
                 remaining--;
@@ -362,6 +342,22 @@ static void cmd_build_oam(Cx4* cx4) {
                 if (msb_shift == 0)
                     oam_msb++;
             }
+        } else if (remaining > 0) {
+            /* No ROM sub-list: the entry itself is one sprite. */
+            oam[0] = (uint8_t)base_x;
+            oam[1] = (uint8_t)base_y;
+            oam[2] = tile;
+            oam[3] = attr;
+            *oam_msb &= (uint8_t)~(3 << msb_shift);
+            if (base_x & 0x100)
+                *oam_msb |= (uint8_t)(3 << msb_shift);
+            else
+                *oam_msb |= (uint8_t)(2 << msb_shift);
+            oam += 4;
+            remaining--;
+            msb_shift = (msb_shift + 2) & 6;
+            if (msb_shift == 0)
+                oam_msb++;
         }
     }
 }
