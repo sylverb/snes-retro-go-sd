@@ -2327,9 +2327,9 @@ static void blit(void) {
 /* Locked half-rate present: emulate every frame (CPU/APU/audio), composite
  * and swap only every other one. Regular frameskip drops whichever frames
  * the integrator is late on, so the cadence jitters; this is a steady 30 Hz
- * (25 Hz PAL) picture. On by default — most titles cannot hold 60 Hz present
- * and the locked 30 Hz cadence is smoother than adaptive skip. */
-static bool snes_half_render = true;
+ * (25 Hz PAL) picture. Off by default; the pause menu can lock 30 Hz
+ * (25 Hz PAL) when a title cannot hold native present. */
+static bool snes_half_render = false;
 static uint8_t snes_half_ctr;
 static char snes_half_value[2];
 /* Physical G&W pad → SNES port 1 (0) or port 2 (1). MMX2's Cx4 self-test
@@ -3653,7 +3653,7 @@ void app_main_snes(uint8_t load_state, uint8_t start_paused, int8_t save_slot)
   lcd_set_refresh_rate(SNES_FPS_NTSC);
 
   odroid_system_init(APPID_SNES, SNES_AUDIO_RATE);
-  snes_half_render = odroid_settings_app_int32_get("HalfRender", 1) != 0;
+  snes_half_render = odroid_settings_app_int32_get("HalfRender", 0) != 0;
   snes_pad_port = odroid_settings_app_int32_get("PadPort", 0) != 0 ? 1 : 0;
   {
     int pm = odroid_settings_app_int32_get("PadMap", SNES_PAD_AUTO);
