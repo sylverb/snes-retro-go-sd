@@ -3687,7 +3687,9 @@ void app_main_snes(uint8_t load_state, uint8_t start_paused, int8_t save_slot)
   printf("snes: cache '%s'\n", ACTIVE_FILE->path);
 
   uint32_t sz = 0;
-  const uint8_t *rom = odroid_overlay_cache_file_in_flash(ACTIVE_FILE->path, &sz, false);
+  /* B cancels the "Caching game…" pass and hot-boots the launcher.
+   * Bridge falls back to the non-cancellable slot on old firmware. */
+  const uint8_t *rom = odroid_overlay_cache_file_in_flash_cancellable(ACTIVE_FILE->path, &sz, false);
   printf("snes: cache done rom=%p sz=%lu\n", rom, (unsigned long)sz);
   if (rom && sz > 512 && (sz % 1024) == 512) {   /* copier header */
     rom += 512;

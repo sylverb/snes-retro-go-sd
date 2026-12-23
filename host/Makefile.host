@@ -73,7 +73,7 @@ HOST_CFLAGS := -O2 -g -Wall -Wextra -std=c11 \
 	$(HOST_DEFS) $(HOST_INCLUDES)
 
 # No Thumb-2 offset-check units on host.
-HOST_CORE_SRCS := $(filter-out $(SNES)/thumb2/%,$(CORE_C_SOURCES))
+HOST_CORE_SRCS := $(filter-out $(SNES)/thumb2/% src/snes_core_abi.c,$(CORE_C_SOURCES))
 
 HOST_SRCS := \
 	$(HOST_CORE_SRCS) \

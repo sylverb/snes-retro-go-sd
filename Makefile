@@ -83,6 +83,7 @@ $(SNES)/idle_skip.c \
 $(SNES)/rc_dispatch.c \
 $(SNES)/tracing.c \
 src/snes_audio_stretch.c \
+src/snes_core_abi.c \
 src/main_snes.c
 
 CORE_ASM_SOURCES :=
@@ -199,6 +200,7 @@ CORE_C_DEFS += -DSPC_THUMB2_SPC
 endif
 
 CORE_LDSCRIPT := snes_core.ld
+CORE_EXTRA_REDEFINE_SYMS := snes_redefine_syms.txt
 CORE_LDLIBS := -lm
 ifeq ($(PERF),1)
 ifeq ($(PERF_CPU),1)
