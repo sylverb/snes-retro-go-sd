@@ -1,6 +1,7 @@
 # Changelog
 
-## [v0.0.10]
+## [v1.0.0]
+Stable version release
 
 ### Added
 
@@ -12,9 +13,9 @@
 
 ### Fixed
 
-- Proper CPU SP register init at power on/reset (fix issue with some homebrews).
+- Nothing.
 
 ### Install
 
 - Unzip the release archive onto the SD card root (`cores/snes.bin`).
-- Place ROMs under `/roms/snes/`
+- Place ROMs under `/roms/snes/` (sfc smc fig swc)
