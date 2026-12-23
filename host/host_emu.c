@@ -807,7 +807,15 @@ void odroid_overlay_sleep_pause_banner(void_callback_t repaint, odroid_menu_flag
 int odroid_overlay_dialog(const char *header, odroid_dialog_choice_t *options, int selected,
                           void_callback_t repaint, odroid_menu_flags_t flags)
 {
-    (void)header; (void)options; (void)selected; (void)repaint; (void)flags;
+    (void)selected; (void)repaint; (void)flags;
+    printf("host: dialog: %s\n", header ? header : "");
+    if (options) {
+        for (int i = 0; options[i].id != 0x0F0F0F0F; i++) {
+            if (options[i].enabled == -1 && options[i].id != 0x0F0F0F0E &&
+                options[i].label && options[i].label[0])
+                printf("host:   %s\n", options[i].label);
+        }
+    }
     return -1;
 }
 int odroid_overlay_confirm(const char *text, bool yes_selected, void_callback_t repaint)

@@ -46,31 +46,6 @@
 /* Firmware ABI (objcopy → core_get_ofw_is_mario). Host stub in host_emu.c. */
 bool get_ofw_is_mario(void);
 
-void draw_error_screen(const char *main_line, const char *line_1, const char *line_2);
-
-/* Block until any pad edge after an error screen (draw_error_screen itself
- * does not wait — pairing it with switch_app(0) otherwise soft-resets
- * instantly and looks like a mysterious reboot). */
-static void snes_wait_button(void)
-{
-  odroid_gamepad_state_t pad;
-  odroid_input_read_gamepad(&pad);
-  uint32_t prev = 0;
-  for (int i = 0; i < ODROID_INPUT_MAX; i++)
-    if (pad.values[i])
-      prev |= (1u << i);
-  for (;;) {
-    wdog_refresh();
-    odroid_input_read_gamepad(&pad);
-    uint32_t now = 0;
-    for (int i = 0; i < ODROID_INPUT_MAX; i++)
-      if (pad.values[i])
-        now |= (1u << i);
-    if (now && now != prev)
-      return;
-    prev = now;
-  }
-}
 
 #include "snes/snes.h"
 #include "snes/cart.h"
@@ -2409,6 +2384,116 @@ static const gw_i18n_entry_t i18n_reset[] = {
   GW_I18N_END
 };
 
+static const gw_i18n_entry_t i18n_error[] = {
+  { "en", "Error" },
+  { "fr", "Erreur" },
+  { "es", "Error" },
+  { "de", "Fehler" },
+  GW_I18N_END
+};
+
+static const gw_i18n_entry_t i18n_ok[] = {
+  { "en", "OK" },
+  { "fr", "OK" },
+  { "es", "OK" },
+  { "de", "OK" },
+  GW_I18N_END
+};
+
+static const gw_i18n_entry_t i18n_rom_path_missing[] = {
+  { "en", "SNES ROM path missing" },
+  { "fr", "Chemin de ROM SNES manquant" },
+  { "es", "Falta la ruta de la ROM SNES" },
+  { "de", "SNES-ROM-Pfad fehlt" },
+  GW_I18N_END
+};
+
+static const gw_i18n_entry_t i18n_active_file_unset[] = {
+  { "en", "ACTIVE_FILE unset" },
+  { "fr", "ACTIVE_FILE non défini" },
+  { "es", "ACTIVE_FILE sin definir" },
+  { "de", "ACTIVE_FILE nicht gesetzt" },
+  GW_I18N_END
+};
+
+static const gw_i18n_entry_t i18n_copro_overlay_failed[] = {
+  { "en", "Coprocessor code not loaded" },
+  { "fr", "Code coprocesseur non chargé" },
+  { "es", "Código del coprocesador no cargado" },
+  { "de", "Koprozessor-Code nicht geladen" },
+  GW_I18N_END
+};
+
+static const gw_i18n_entry_t i18n_init_failed[] = {
+  { "en", "SNES init failed" },
+  { "fr", "Échec de l'init SNES" },
+  { "es", "Fallo al iniciar SNES" },
+  { "de", "SNES-Init fehlgeschlagen" },
+  GW_I18N_END
+};
+
+static const gw_i18n_entry_t i18n_oom[] = {
+  { "en", "(out of memory?)" },
+  { "fr", "(mémoire insuffisante ?)" },
+  { "es", "(¿sin memoria?)" },
+  { "de", "(Speicher voll?)" },
+  GW_I18N_END
+};
+
+static const gw_i18n_entry_t i18n_unsupported_cart[] = {
+  { "en", "Unsupported SNES cartridge" },
+  { "fr", "Cartouche SNES non supportée" },
+  { "es", "Cartucho SNES no soportado" },
+  { "de", "SNES-Modul nicht unterstützt" },
+  GW_I18N_END
+};
+
+static const gw_i18n_entry_t i18n_rom_cache_failed[] = {
+  { "en", "ROM cache failed" },
+  { "fr", "Échec du cache ROM" },
+  { "es", "Fallo de caché de ROM" },
+  { "de", "ROM-Cache fehlgeschlagen" },
+  GW_I18N_END
+};
+
+static const gw_i18n_entry_t i18n_copro_mapper[] = {
+  { "en", "coprocessor/mapper" },
+  { "fr", "coprocesseur/mapper" },
+  { "es", "coprocesador/mapper" },
+  { "de", "Koprozessor/Mapper" },
+  GW_I18N_END
+};
+
+static const gw_i18n_entry_t i18n_loadrom_failed[] = {
+  { "en", "snes_loadRom failed" },
+  { "fr", "échec de snes_loadRom" },
+  { "es", "fallo de snes_loadRom" },
+  { "de", "snes_loadRom fehlgeschlagen" },
+  GW_I18N_END
+};
+
+/* Overlay dialog, not draw_error_screen: that full-screen path is for
+ * firmware faults such as a missing SD card. */
+static void snes_fatal(const char *line_1, const char *line_2)
+{
+  odroid_dialog_choice_t choices[5];
+  int n = 0;
+  int ok_sel;
+
+  printf("snes: FATAL %s / %s\n", line_1 ? line_1 : "", line_2 ? line_2 : "");
+
+  choices[n++] = (odroid_dialog_choice_t){0, line_1 ? line_1 : "", "", -1, NULL};
+  if (line_2 && line_2[0])
+    choices[n++] = (odroid_dialog_choice_t){0, line_2, "", -1, NULL};
+  choices[n++] = (odroid_dialog_choice_t)ODROID_DIALOG_CHOICE_SEPARATOR;
+  ok_sel = n;
+  choices[n++] = (odroid_dialog_choice_t){1, gw_i18n(i18n_ok), "", 1, NULL};
+  choices[n] = (odroid_dialog_choice_t)ODROID_DIALOG_CHOICE_LAST;
+
+  odroid_overlay_dialog(gw_i18n(i18n_error), choices, ok_sel, NULL, 0);
+  odroid_system_switch_app(0);
+}
+
 /* Locked half-rate: present at snes_fps/2. The panel PLL only knows 50/60
  * (lcd_set_refresh_rate(30) is a no-op), so vsync stays native. The pause
  * bar's FPS is odroid_system_tick via common_emu_frame_loop — one count per
@@ -3678,10 +3763,7 @@ void app_main_snes(uint8_t load_state, uint8_t start_paused, int8_t save_slot)
 
   if (!ACTIVE_FILE || !ACTIVE_FILE->path[0]) {
     printf("snes: ACTIVE_FILE missing\n");
-    draw_error_screen("SNES ROM path missing", "ACTIVE_FILE unset", "Press a button");
-    lcd_swap();
-    snes_wait_button();
-    odroid_system_switch_app(0);
+    snes_fatal(gw_i18n(i18n_rom_path_missing), gw_i18n(i18n_active_file_unset));
     return;
   }
   printf("snes: cache '%s'\n", ACTIVE_FILE->path);
@@ -3716,10 +3798,7 @@ void app_main_snes(uint8_t load_state, uint8_t start_paused, int8_t save_slot)
     const char *why = copro_overlay_load(copro_kind, rom, sz);
     if (why) {
       printf("snes: coprocessor overlay: %s\n", why);
-      draw_error_screen("Coprocessor code not loaded", why, "Press a button");
-      lcd_swap();
-      snes_wait_button();
-      odroid_system_switch_app(0);
+      snes_fatal(gw_i18n(i18n_copro_overlay_failed), why);
       return;
     }
   }
@@ -3741,10 +3820,7 @@ void app_main_snes(uint8_t load_state, uint8_t start_paused, int8_t save_slot)
            (snes && snes->apu) ? snes->apu->dsp : NULL,
            snes ? snes->cpu : NULL,
            snes ? snes->dma : NULL);
-    draw_error_screen("SNES init failed", "(out of memory?)", "Press a button");
-    lcd_swap();
-    snes_wait_button();
-    odroid_system_switch_app(0);
+    snes_fatal(gw_i18n(i18n_init_failed), gw_i18n(i18n_oom));
     return;
   }
   printf("snes: snes_init ok apu=%p spc=%p dsp=%p\n",
@@ -3784,17 +3860,11 @@ void app_main_snes(uint8_t load_state, uint8_t start_paused, int8_t save_slot)
   bool loaded = (rom != NULL) && !copro && snes_loadRom(snes, rom, (int)sz);
   printf("snes: loadRom done loaded=%d\n", (int)loaded);
   if (!loaded) {
-    /* draw_error_screen does not wait — without a button gate, switch_app(0)
-     * soft-resets immediately (boot_magic stays BOOT_MAGIC_RESET), which looks
-     * like a mysterious reboot right after emu_init. */
-    const char *why = !rom ? "ROM cache failed"
-                    : copro ? "coprocessor/mapper"
-                    : "snes_loadRom failed";
+    const char *why = !rom ? gw_i18n(i18n_rom_cache_failed)
+                    : copro ? gw_i18n(i18n_copro_mapper)
+                    : gw_i18n(i18n_loadrom_failed);
     printf("snes: load failed: %s (sz=%lu)\n", why, (unsigned long)sz);
-    draw_error_screen("Unsupported SNES cartridge", why, "Press a button");
-    lcd_swap();
-    snes_wait_button();
-    odroid_system_switch_app(0);
+    snes_fatal(gw_i18n(i18n_unsupported_cart), why);
     return;
   }
 #ifdef SNES_SPIN_BAKE
